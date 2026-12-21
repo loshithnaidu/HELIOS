@@ -34,7 +34,9 @@ jobs:
         run: pytest -q
 
       - name: Verify CLI entrypoint
-        run: helios --help
+        run: |
+          helios --help
+          helios run --help
 
   mascot:
     name: Mascot Package (Node.js 20)

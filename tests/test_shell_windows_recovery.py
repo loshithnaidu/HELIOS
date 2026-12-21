@@ -87,6 +87,81 @@ async def test_run_shell_rejects_invalid_ps_command_without_executing(tmp_path: 
     assert "missing its required value" in res.stderr
 
 
+@pytest.mark.asyncio
+async def test_invalid_ps_command_rejected_without_powershell_binary(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+    from unittest.mock import AsyncMock
+
+    # Simulate Linux runner with no PowerShell/pwsh installed
+    monkeypatch.setattr(
+        "agent_cli.tools.shell.detect_available_shells",
+        lambda: {ShellType.BASH: "/bin/bash", ShellType.SH: "/bin/sh"},
+    )
+    mock_exec = AsyncMock()
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", mock_exec)
+
+    res = await run_shell(
+        "Get-ChildItem -Path docs -Recurse -Filter",
+        cwd=tmp_path,
+        shell=ShellType.POWERSHELL,
+    )
+    assert res.exit_code == 2
+    assert "missing its required value" in res.stderr
+    assert mock_exec.await_count == 0
+
+    res_unix = await run_shell(
+        "ls -la | head -10",
+        cwd=tmp_path,
+        shell=ShellType.PWSH,
+    )
+    assert res_unix.exit_code == 2
+    assert "Get-ChildItem" in res_unix.stderr
+    assert mock_exec.await_count == 0
+
+
+@pytest.mark.asyncio
+async def test_valid_command_raises_when_requested_shell_unavailable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        "agent_cli.tools.shell.detect_available_shells",
+        lambda: {ShellType.BASH: "/bin/bash", ShellType.SH: "/bin/sh"},
+    )
+    with pytest.raises(ValueError, match="Requested shell 'powershell' is not available"):
+        await run_shell("Get-Location", cwd=tmp_path, shell=ShellType.POWERSHELL)
+
+
+def test_cross_platform_shell_adapter_resolution(monkeypatch: pytest.MonkeyPatch) -> None:
+    from agent_cli.tools.shell import get_adapter
+
+    # Linux with pwsh installed keeps pwsh distinct from powershell
+    monkeypatch.setattr("agent_cli.tools.shell.sys.platform", "linux")
+    monkeypatch.setattr(
+        "agent_cli.tools.shell.detect_available_shells",
+        lambda: {ShellType.PWSH: "/usr/bin/pwsh", ShellType.BASH: "/bin/bash", ShellType.SH: "/bin/sh"},
+    )
+    assert get_adapter(ShellType.PWSH).executable == "/usr/bin/pwsh"
+    with pytest.raises(ValueError, match="powershell"):
+        get_adapter(ShellType.POWERSHELL)
+
+    # Windows with both powershell.exe and pwsh.exe resolves each explicitly
+    monkeypatch.setattr("agent_cli.tools.shell.sys.platform", "win32")
+    monkeypatch.setattr(
+        "agent_cli.tools.shell.detect_available_shells",
+        lambda: {
+            ShellType.POWERSHELL: r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe",
+            ShellType.PWSH: r"C:\Program Files\PowerShell\7\pwsh.exe",
+        },
+    )
+    ps = get_adapter(ShellType.POWERSHELL)
+    pwsh = get_adapter(ShellType.PWSH)
+    assert ps.shell_type == ShellType.POWERSHELL and ps.executable.endswith("powershell.exe")
+    assert pwsh.shell_type == ShellType.PWSH and pwsh.executable.endswith("pwsh.exe")
+    assert ps.executable != pwsh.executable
+
+
 def test_tui_collapses_recovered_tool_error_and_keeps_unresolved_visible(tmp_path: Path) -> None:
     spec = ModelSpec(provider=ProviderKind.OPENAI_COMPAT, model="mock", base_url="https://mock.local/v1")
     router = ModelRouter(routes={r: spec for r in TaskRole}, transport=httpx.MockTransport(lambda r: httpx.Response(200, json={})))

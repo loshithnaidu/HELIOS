@@ -309,16 +309,25 @@ async def run_shell(
     on_output: Callable[[str, str], None] | None = None,
 ) -> ShellResult:
     """Execute ``command`` using an explicit shell adapter with timeout and output capping."""
-    adapter = get_adapter(shell)
     work_dir = Path(cwd).resolve() if cwd else Path.cwd().resolve()
     if not work_dir.is_dir():
         raise FileNotFoundError(f"Working directory does not exist: {work_dir}")
 
-    validation_err = validate_shell_command(command, adapter.shell_type)
+    # Parse and validate before resolving the requested shell binary so invalid
+    # commands return structured feedback even on platforms without that shell.
+    requested_shell = ShellType(shell) if isinstance(shell, str) else shell
+    adapter: ShellAdapter | None = None
+    if requested_shell is None:
+        adapter = get_adapter(None)
+        shell_type = adapter.shell_type
+    else:
+        shell_type = requested_shell
+
+    validation_err = validate_shell_command(command, shell_type)
     if validation_err is not None:
         return ShellResult(
             command=command,
-            shell=adapter.shell_type.value,
+            shell=shell_type.value,
             exit_code=2,
             stdout="",
             stderr=validation_err,
@@ -326,6 +335,9 @@ async def run_shell(
             truncated=False,
             duration_ms=0,
         )
+
+    if adapter is None:
+        adapter = get_adapter(shell_type)
 
     argv = adapter.build_argv(command)
     env = os.environ.copy()

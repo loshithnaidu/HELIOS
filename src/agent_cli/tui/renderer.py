@@ -56,7 +56,6 @@ def render_header(state: TUIStateManager, theme: HeliosTheme, width: int) -> Tab
     left.append("  ✦ HELIOS", style=f"bold {theme.primary}")
     if width >= 100:
         left.append("   ● Online", style=theme.mint)
-        left.append(f"   [{state.routing_policy_label}]", style=f"bold {theme.purple}")
     elif width >= 90 and state.session_id != "interactive":
         left.append(f"  {state.session_id}", style=theme.muted)
 
@@ -277,7 +276,6 @@ def render_status_bar(state: TUIStateManager, theme: HeliosTheme, width: int) ->
     bar.add_column(justify="right")
 
     left = Text(f"  {state.workspace_label}", style=theme.muted)
-    left.append(f"  │  {state.routing_policy_label}", style=theme.primary)
     if state.turns:
         tok_k = f"{state.total_tokens / 1000:.1f}k" if state.total_tokens >= 1000 else str(state.total_tokens)
         left.append(f"  │  {tok_k} tok  │  {len(state.files_modified)} files", style=theme.muted)
