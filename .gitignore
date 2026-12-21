@@ -1,0 +1,29 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# HELIOS local runtime state, caches, logs & DBs
+.agent/
+.helios/
+*.sqlite
+*.sqlite-journal
+*.log
+
+# Secrets / environment
+.env
+.env.*
+
+# Node / TypeScript mascot
+helios-mascot/node_modules/
+helios-mascot/dist/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
