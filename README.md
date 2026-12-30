@@ -2,7 +2,7 @@
 
 ### An adaptive AI coding agent built for your terminal.
 
-HELIOS is a local-first AI coding agent that brings AI-powered development, intelligent model routing, project intelligence, and autonomous engineering workflows into one interactive terminal command center.
+HELIOS is a local AI coding agent that brings AI-powered development, intelligent model routing, project intelligence, and autonomous engineering workflows into one interactive terminal command center.
 
 **One terminal. Multiple AI providers. Persistent project intelligence. You stay in control.**
 
